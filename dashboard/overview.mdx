@@ -1,0 +1,49 @@
+---
+title: "Admin dashboard: manage providers, logs, and users"
+description: "Explore the Vue 3 admin dashboard: request stats, provider management, logs, users, sync, and config editing — all at http://localhost:8787."
+---
+
+The MonoRelay admin dashboard is a Vue 3 single-page application bundled with the server. After starting MonoRelay, open `http://localhost:8787` in your browser. You can log in with your `access_key` (configured in `config.yml`) or with a local user account. The dashboard supports English and Chinese via built-in i18n, adapts to mobile screen sizes, and lets you switch between light and dark themes using the sun/moon button in the top-right corner.
+
+## Dashboard modules
+
+<CardGroup cols={2}>
+  <Card title="Dashboard" icon="gauge">
+    See total request count, error rate, token usage (input and output), per-model statistics including average first-token latency and output speed, and copyable OpenAI and Anthropic API endpoint addresses.
+  </Card>
+  <Card title="Providers" icon="plug">
+    Add, edit, and test upstream providers. Configure model whitelists to control which models are accessible through each provider.
+  </Card>
+  <Card title="Keys" icon="key">
+    Manage API keys on a per-provider basis. Add multiple keys per provider for rotation and set labels for easier identification.
+  </Card>
+  <Card title="Models" icon="list">
+    View the full list of available models fetched from configured providers. Use this to verify routing and alias resolution.
+  </Card>
+  <Card title="Request logs" icon="file-text">
+    Browse and search request history stored in SQLite. Click any entry to expand the full request and response content. Error logs are auto-expanded.
+  </Card>
+  <Card title="Analytics" icon="chart-bar">
+    Visualize usage over time with charts showing request volume, token consumption, error rates, and provider breakdowns.
+  </Card>
+  <Card title="Users" icon="users">
+    Manage local user accounts. Set admin roles, activate or deactivate accounts, and delete users. The first registered user automatically becomes super admin.
+  </Card>
+  <Card title="Settings" icon="sliders">
+    Configure system-wide settings including SSO provider, JWT secrets, and data management. Clear all statistics and logs from this page.
+  </Card>
+  <Card title="Config sync" icon="refresh-cw">
+    Back up and restore `config.yml` to a private GitHub Gist or a WebDAV server. Push to save the current config; pull to restore from a previous backup.
+  </Card>
+  <Card title="Config file" icon="file-code">
+    Edit `config.yml` directly in the browser using an online YAML editor. Changes are saved and hot-reloaded without restarting the server.
+  </Card>
+</CardGroup>
+
+## Theme and language
+
+Click the sun or moon icon in the top-right corner of the dashboard to toggle between light and dark mode. The interface language can be switched between English and Chinese from the same toolbar area. Both preferences are stored in the browser and persist across sessions.
+
+## Mobile support
+
+The dashboard layout is fully responsive. On narrow screens, the sidebar collapses and table columns are hidden to keep the most important data visible. All core management functions remain accessible on mobile.

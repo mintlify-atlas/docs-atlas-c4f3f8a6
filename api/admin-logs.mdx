@@ -1,0 +1,249 @@
+---
+title: "Management API: browse, filter, and stream request logs"
+description: "Query paginated request logs, retrieve full request/response bodies, stream new entries via SSE, and filter by model, provider, or date range."
+---
+
+Every request proxied through MonoRelay is written to a local SQLite database with full token counts, latency metrics, and optional request/response body previews. The logs API lets you page through recent requests, retrieve a specific log entry with its full body, stream new entries in real time via SSE, filter by provider or model, and clear the log store when needed.
+
+## Authentication
+
+All log endpoints require a valid JWT token:
+
+```http
+Authorization: Bearer <jwt>
+```
+
+---
+
+## Endpoints
+
+### GET /api/logs
+
+Return a paginated list of recent log entries, newest first. Heavy fields (`request_full`, `response_full`) are stripped from the list view; fetch them individually via `/api/logs/{id}`.
+
+Query parameters:
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `page` | integer | `1` | Page number (1-indexed) |
+| `page_size` | integer | `20` | Items per page |
+| `limit` | integer | `50` | Maximum total entries to load before pagination |
+
+```bash
+curl "http://localhost:8787/api/logs?page=1&page_size=20" \
+  -H "Authorization: Bearer <jwt>"
+```
+
+Response envelope:
+
+```json
+{
+  "success": true,
+  "data": [ /* array of log records */ ],
+  "metadata": {
+    "page": 1,
+    "page_size": 20,
+    "total": 143,
+    "timestamp": "2026-05-17T10:00:00"
+  }
+}
+```
+
+---
+
+### GET /api/logs/{log_id}
+
+Retrieve a single log entry by ID, including the full request and response bodies. Log IDs are integers. Pending (in-flight streaming) requests use negative temporary IDs until finalized.
+
+```bash
+curl http://localhost:8787/api/logs/42 \
+  -H "Authorization: Bearer <jwt>"
+```
+
+Returns `404` if the ID is not found in the database or in the in-memory pending store.
+
+---
+
+### GET /api/logs/stream
+
+An SSE (Server-Sent Events) endpoint that pushes new and updated log entries in real time. The dashboard uses this to display live request activity without polling.
+
+```bash
+curl -N http://localhost:8787/api/logs/stream \
+  -H "Authorization: Bearer <jwt>"
+```
+
+The stream emits two event types:
+
+| Event type | When emitted |
+|---|---|
+| `log_new` | A new request starts (immediately, before completion) |
+| `log_update` | A pending entry is updated (first token received, stream finalized) |
+
+A heartbeat comment (`: heartbeat`) is sent every 20 seconds to keep the connection alive through proxies.
+
+Example SSE output:
+
+```text
+event: log_new
+data: {"id": -1, "model": "claude-opus-4-5", "provider": "anthropic", "timestamp": 1747468800.0}
+
+event: log_update
+data: {"id": -1, "_real_id": 99, "status_code": 200, "latency_ms": 1342.5, "input_tokens": 84, "output_tokens": 210}
+```
+
+---
+
+### GET /api/logs/filtered
+
+Return logs filtered by provider, model, status, or date range. Applies in-memory filtering after loading a larger window of recent entries.
+
+Query parameters:
+
+| Parameter | Type | Description |
+|---|---|---|
+| `provider` | string | Exact provider name match (e.g. `anthropic`) |
+| `model` | string | Case-insensitive substring match on model name |
+| `status` | string | `"success"` (status < 400) or `"error"` (status ≥ 400) |
+| `date_from` | string | ISO date string, e.g. `2026-05-01` |
+| `date_to` | string | ISO date string, e.g. `2026-05-17` |
+| `limit` | integer | Max entries to scan (default `100`) |
+| `page` | integer | Page number |
+| `page_size` | integer | Items per page (default `20`) |
+
+```bash
+curl "http://localhost:8787/api/logs/filtered?provider=anthropic&status=error&date_from=2026-05-01" \
+  -H "Authorization: Bearer <jwt>"
+```
+
+---
+
+### POST /api/logs/clear
+
+Delete all log entries from the database and clear any in-memory pending entries.
+
+```bash
+curl -X POST http://localhost:8787/api/logs/clear \
+  -H "Authorization: Bearer <jwt>"
+```
+
+```json
+{"success": true, "message": "请求日志已清空"}
+```
+
+---
+
+## Log record fields
+
+Each log entry returned by the API contains these fields:
+
+<ResponseField name="id" type="integer">
+  Database row ID. Negative values indicate pending (in-flight) entries not yet written to disk.
+</ResponseField>
+
+<ResponseField name="timestamp" type="number">
+  Unix timestamp (float) of when the request was received.
+</ResponseField>
+
+<ResponseField name="model" type="string">
+  The resolved model name as used for the upstream request.
+</ResponseField>
+
+<ResponseField name="provider" type="string">
+  The provider that handled the request.
+</ResponseField>
+
+<ResponseField name="key_label" type="string">
+  Label of the API key used, as configured in `providers.<name>.keys[].label`.
+</ResponseField>
+
+<ResponseField name="status_code" type="integer">
+  HTTP status code returned by the upstream provider (e.g. `200`, `429`, `500`).
+</ResponseField>
+
+<ResponseField name="latency_ms" type="number">
+  Total request latency in milliseconds from receipt to final byte.
+</ResponseField>
+
+<ResponseField name="first_token_ms" type="number">
+  Time to first token in milliseconds. Populated for streaming requests.
+</ResponseField>
+
+<ResponseField name="input_tokens" type="integer">
+  Number of prompt tokens consumed.
+</ResponseField>
+
+<ResponseField name="output_tokens" type="integer">
+  Number of completion tokens generated.
+</ResponseField>
+
+<ResponseField name="estimated_cost" type="number">
+  Estimated USD cost calculated from configured `cost_per_m_input` / `cost_per_m_output` rates.
+</ResponseField>
+
+<ResponseField name="cache_hit_tokens" type="integer">
+  Tokens served from the upstream prompt cache (Anthropic cache read).
+</ResponseField>
+
+<ResponseField name="cache_miss_tokens" type="integer">
+  Tokens written to the upstream prompt cache (Anthropic cache creation).
+</ResponseField>
+
+<ResponseField name="streaming" type="boolean">
+  `true` if the request used streaming mode.
+</ResponseField>
+
+<ResponseField name="error_message" type="string">
+  Error description if the request failed, otherwise `null`.
+</ResponseField>
+
+<ResponseField name="error_type" type="string">
+  Error category string, e.g. `"rate_limit_error"`, `"proxy_error"`.
+</ResponseField>
+
+<ResponseField name="request_preview" type="string">
+  Truncated preview of the request body (length controlled by `logging.content_preview_length`). Stripped from list endpoints; available in detail view.
+</ResponseField>
+
+<ResponseField name="response_preview" type="string">
+  Truncated preview of the response content. Updated in real time for streaming requests.
+</ResponseField>
+
+<ResponseField name="request_full" type="string">
+  Full JSON request body. Only included in single-entry detail responses (`GET /api/logs/{id}`).
+</ResponseField>
+
+<ResponseField name="response_full" type="string">
+  Full JSON response body. Only included in single-entry detail responses.
+</ResponseField>
+
+<ResponseField name="client_ip" type="string">
+  Originating client IP address, resolved from `x-real-ip`, `x-forwarded-for`, or the direct connection.
+</ResponseField>
+
+<ResponseField name="user_agent" type="string">
+  The `User-Agent` header sent by the calling client.
+</ResponseField>
+
+---
+
+## Logging configuration reference
+
+Logging is configured in `config.yml` under the `logging` key:
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `enabled` | boolean | `true` | Enable or disable request logging entirely |
+| `db_path` | string | `./data/requests.db` | Path to the SQLite database file |
+| `max_age_days` | integer | `30` | Automatically delete log entries older than this many days |
+| `content_preview_length` | integer | `200` | Maximum characters to store in request/response preview fields |
+
+Example:
+
+```yaml
+logging:
+  enabled: true
+  db_path: ./data/requests.db
+  max_age_days: 30
+  content_preview_length: 200
+```

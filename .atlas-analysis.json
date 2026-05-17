@@ -1,0 +1,122 @@
+{
+  "projectType": "saas",
+  "projectName": "MonoRelay",
+  "projectDescription": "A self-hosted LLM API relay server that unifies multiple AI providers (OpenRouter, NVIDIA NIM, OpenAI, Anthropic, and more) behind a single OpenAI/Anthropic-compatible endpoint, with intelligent routing, key management, and a Vue 3 admin dashboard.",
+  "theme": "luma",
+  "primaryColor": "#94cb04",
+  "lightColor": "#545454",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "deployment"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/overview",
+              "configuration/providers",
+              "configuration/model-routing",
+              "configuration/key-management"
+            ]
+          },
+          {
+            "group": "Admin Dashboard",
+            "pages": [
+              "dashboard/overview",
+              "dashboard/logs",
+              "dashboard/users",
+              "dashboard/sync"
+            ]
+          },
+          {
+            "group": "Authentication",
+            "pages": [
+              "auth/local",
+              "auth/sso"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview",
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "OpenAI-Compatible",
+            "pages": [
+              "api/chat-completions",
+              "api/completions",
+              "api/embeddings",
+              "api/models",
+              "api/images",
+              "api/audio"
+            ]
+          },
+          {
+            "group": "Anthropic-Compatible",
+            "pages": [
+              "api/anthropic-messages"
+            ]
+          },
+          {
+            "group": "Management API",
+            "pages": [
+              "api/admin-providers",
+              "api/admin-logs",
+              "api/admin-stats"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Unified API relay for OpenRouter, NVIDIA NIM, OpenAI, Anthropic, DeepSeek, Groq, and ChatGPT web reverse proxy",
+    "OpenAI and Anthropic API format compatibility — drop-in replacement for existing clients",
+    "Intelligent model routing with aliases, provider mapping, complexity scoring, and cascade fallback",
+    "API key rotation with round-robin, random, and weighted strategies plus rate-limit cooldown",
+    "Full streaming SSE support for both OpenAI and Anthropic formats",
+    "Vue 3 admin dashboard with light/dark theme, i18n (EN/ZH), and mobile support",
+    "User authentication with local accounts and OAuth SSO (GitHub, Google)",
+    "SQLite-backed request logging with full request/response content viewing",
+    "GitHub Gist and WebDAV config sync for multi-device backup",
+    "Multiple deployment options: Docker, Windows executable, systemd, PM2, and direct Python"
+  ],
+  "publicApiSurface": [
+    "POST /v1/chat/completions",
+    "POST /v1/completions",
+    "POST /v1/embeddings",
+    "GET /v1/models",
+    "POST /v1/responses",
+    "GET /v1/credits",
+    "POST /v1/audio/transcriptions",
+    "POST /v1/audio/translations",
+    "POST /v1/images/generations",
+    "POST /v1/images/variations",
+    "POST /v1/images/edits",
+    "POST /v1/moderations",
+    "POST /anthropic/v1/messages",
+    "GET /anthropic/v1/models",
+    "POST /api/auth/login",
+    "POST /api/auth/register",
+    "GET /api/auth/sso/login",
+    "GET /api/auth/sso/callback",
+    "GET /api/info",
+    "GET /health"
+  ]
+}

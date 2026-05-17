@@ -1,0 +1,119 @@
+---
+title: "POST /v1/embeddings — generate vector embeddings for text"
+description: "Generate vector embeddings for text using any provider that supports the embeddings endpoint, including OpenAI, OpenRouter, and NVIDIA NIM."
+---
+
+The `/v1/embeddings` endpoint converts text into dense numerical vectors (embeddings) that capture semantic meaning. These vectors are useful for semantic search, retrieval-augmented generation (RAG), clustering, and similarity ranking. MonoRelay routes the request to the appropriate provider based on your model routing configuration and returns the embeddings in the standard OpenAI format.
+
+## Method and path
+
+```
+POST /v1/embeddings
+```
+
+## Authentication
+
+Include your Bearer token in the `Authorization` header.
+
+```bash
+Authorization: Bearer <your-access-token>
+```
+
+## Request body
+
+<ParamField body="model" type="string" required>
+  The embedding model to use, such as `text-embedding-3-small` or `text-embedding-ada-002`. Accepts aliases and `model@provider` syntax.
+</ParamField>
+
+<ParamField body="input" type="string | string[]" required>
+  The text to embed. Pass a single string for one embedding, or an array of strings to embed multiple texts in a single request. All strings are processed as a batch by the upstream provider.
+</ParamField>
+
+<ParamField body="encoding_format" type="string" default="float">
+  The format of the returned embeddings. Use `"float"` for a list of floating-point numbers, or `"base64"` for a base64-encoded binary representation. Not all providers support `"base64"`.
+</ParamField>
+
+## Response
+
+<ResponseField name="object" type="string">
+  Always `"list"`.
+</ResponseField>
+
+<ResponseField name="data" type="object[]">
+  Array of embedding objects, one per input string, in the same order as the input.
+
+  <Expandable title="data item properties">
+    <ResponseField name="object" type="string">
+      Always `"embedding"`.
+    </ResponseField>
+    <ResponseField name="index" type="integer">
+      Zero-based index of this embedding in the input array.
+    </ResponseField>
+    <ResponseField name="embedding" type="number[]">
+      The embedding vector as an array of floating-point numbers. The dimensionality depends on the model.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="model" type="string">
+  The model name as returned by the upstream provider.
+</ResponseField>
+
+<ResponseField name="usage" type="object">
+  Token usage for the request.
+
+  <Expandable title="usage properties">
+    <ResponseField name="prompt_tokens" type="integer">
+      Number of tokens in the input text.
+    </ResponseField>
+    <ResponseField name="total_tokens" type="integer">
+      Total tokens processed (same as `prompt_tokens` for embeddings).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Examples
+
+<CodeGroup>
+
+```python Python (openai SDK)
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://<host>/v1",
+    api_key="<your-access-token>",
+)
+
+response = client.embeddings.create(
+    model="text-embedding-3-small",
+    input=["MonoRelay is an LLM relay server.", "It supports multiple providers."],
+)
+
+for item in response.data:
+    print(f"Index {item.index}: {len(item.embedding)}-dimensional vector")
+```
+
+```bash cURL
+curl https://<host>/v1/embeddings \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "text-embedding-3-small",
+    "input": "MonoRelay is an LLM relay server."
+  }'
+```
+
+</CodeGroup>
+
+## Error responses
+
+Errors are returned as JSON with HTTP `503`. The `message` field is prefixed with the provider name for easier debugging.
+
+```json
+{
+  "error": {
+    "message": "[openai] No available keys for provider 'openai'",
+    "type": "no_keys"
+  }
+}
+```

@@ -1,0 +1,101 @@
+---
+title: "MonoRelay: self-hosted LLM API relay for multiple providers"
+description: "MonoRelay is a self-hosted relay supporting OpenRouter, NVIDIA NIM, OpenAI, Anthropic, DeepSeek, and Groq — with OpenAI and Anthropic API compatibility."
+---
+
+MonoRelay is a self-hosted LLM API relay server built on FastAPI. It sits between your application and any number of AI providers, exposing a single OpenAI-compatible or Anthropic-compatible endpoint. Teams and developers who work across multiple providers — or who need key rotation, request logging, and access control — deploy MonoRelay to manage all of that in one place instead of wiring it into every application.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Install MonoRelay, configure a provider, and send your first request in minutes.
+  </Card>
+  <Card title="Deployment" icon="server" href="/deployment">
+    Deploy with Docker, systemd, PM2, a background script, or direct Python.
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/configuration/overview">
+    Configure providers, model routing, key selection strategies, and logging.
+  </Card>
+  <Card title="API reference" icon="code" href="/api/overview">
+    Explore the full OpenAI-compatible and Anthropic-compatible endpoint reference.
+  </Card>
+</CardGroup>
+
+## Key features
+
+<CardGroup cols={3}>
+  <Card title="Multi-provider support" icon="network-wired">
+    Connect OpenRouter, NVIDIA NIM, OpenAI, Anthropic, DeepSeek, Groq, and the ChatGPT web reverse proxy through a single endpoint.
+  </Card>
+  <Card title="Smart model routing" icon="route">
+    Define model aliases, glob-based provider mappings, complexity-based selection, and cascade fallback chains.
+  </Card>
+  <Card title="Key rotation" icon="key">
+    Round-robin, random, or weighted key selection with automatic cooldown on rate-limit errors.
+  </Card>
+  <Card title="Full streaming" icon="bolt">
+    Native SSE streaming for both OpenAI and Anthropic formats with no buffering overhead.
+  </Card>
+  <Card title="Admin dashboard" icon="gauge">
+    Vue 3 SPA with request stats, provider health, live logs, user management, and an in-browser config editor.
+  </Card>
+  <Card title="Request logging" icon="database">
+    SQLite-backed logging of every request and response with full content viewing and error inspection.
+  </Card>
+  <Card title="OAuth SSO" icon="lock">
+    GitHub and Google OAuth login alongside local accounts, with per-user admin role assignment.
+  </Card>
+  <Card title="Config sync" icon="cloud">
+    Back up and restore your `config.yml` via GitHub Gist for multi-device or multi-instance setups.
+  </Card>
+  <Card title="Tool-call downgrade" icon="wrench">
+    Automatically strips tool-call parameters for models that do not support function calling.
+  </Card>
+</CardGroup>
+
+## Requirements
+
+MonoRelay requires **Python 3.11 or later**. Python 3.12 is recommended and is used in the official Docker image.
+
+<Warning>
+  Python 3.10 and earlier may fail to install MonoRelay's dependencies. Always use Python 3.11+.
+</Warning>
+
+The full Python dependency set is pinned in `requirements.txt`:
+
+```text requirements.txt
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+httpx==0.28.1
+pydantic==2.10.4
+pydantic-settings==2.7.1
+pyyaml==6.0.2
+aiosqlite==0.20.0
+watchfiles==1.0.4
+python-multipart==0.0.20
+pybase64==1.4.1
+python-jose[cryptography]==3.3.0
+authlib==1.3.1
+psutil==7.2.2
+```
+
+## Architecture overview
+
+Every request follows the same path through MonoRelay:
+
+```mermaid
+flowchart LR
+    A["Client\n(any OpenAI/Anthropic SDK)"] -->|"POST /v1/chat/completions\nAuthorization: Bearer <access_key>"| B["MonoRelay\n(FastAPI on :8787)"]
+    B -->|"1. Authenticate request"| B
+    B -->|"2. Resolve model alias\n& select provider"| C["Model Router"]
+    C -->|"3. Select API key\n(round-robin / weighted)"| D["Key Manager"]
+    D -->|"4. Forward request"| E["Upstream provider\n(OpenRouter / NVIDIA / OpenAI / Anthropic / …)"]
+    E -->|"Streaming or full response"| B
+    B -->|"SSE stream or JSON"| A
+    B -->|"5. Log request\n& update stats"| F["SQLite + stats.json"]
+```
+
+1. **Authentication** — MonoRelay validates the `Authorization: Bearer <access_key>` header against the key configured in `config.yml`.
+2. **Model routing** — The model router resolves aliases (e.g., `smart` → `anthropic/claude-sonnet-4-20250514`) and applies glob-based provider mapping rules.
+3. **Key selection** — The key manager picks an API key for the target provider using your configured strategy (round-robin by default) and applies cooldown to any key that received a 429.
+4. **Proxying** — The request is forwarded to the upstream provider. Streaming responses are passed through as SSE without buffering.
+5. **Logging** — The complete request and response are persisted to SQLite and aggregated into in-memory statistics that power the admin dashboard.

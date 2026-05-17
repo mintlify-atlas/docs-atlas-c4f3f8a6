@@ -1,133 +1,91 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
-icon: 'star'
+title: "MonoRelay: Unified LLM API relay for multiple providers"
+description: "MonoRelay is a self-hosted LLM API relay server. Route requests across OpenRouter, NVIDIA NIM, OpenAI, Anthropic, and more from a single endpoint."
 ---
 
-## Setting up
+MonoRelay is a self-hosted relay server that sits in front of your AI providers and exposes a single OpenAI-compatible (and Anthropic-compatible) endpoint. Point any existing client at MonoRelay and gain intelligent routing, automatic key rotation, request logging, and a full admin dashboard — without changing your application code.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get MonoRelay running and send your first request in under five minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Deployment guide" icon="server" href="/deployment">
+    Deploy with Docker, Windows executable, systemd, PM2, or run from source.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Configuration" icon="sliders" href="/configuration/overview">
+    Configure providers, model routing, key selection, and logging.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API Reference" icon="code" href="/api/overview">
+    Explore the OpenAI-compatible and Anthropic-compatible API endpoints.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What MonoRelay does
 
-Everything you need to create world-class documentation.
+MonoRelay accepts standard OpenAI or Anthropic API requests and intelligently forwards them to one of your configured providers. Your applications keep using the same API format — MonoRelay handles the complexity behind the scenes.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={2}>
+  <Card title="Multi-provider support" icon="network-wired">
+    Connect OpenRouter, NVIDIA NIM, OpenAI, Anthropic, DeepSeek, Groq, and ChatGPT web reverse proxy behind one endpoint.
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="Smart model routing" icon="route">
+    Define model aliases, provider mapping patterns, complexity-based routing, and cascade fallback chains.
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="Key management" icon="key">
+    Rotate API keys with round-robin, random, or weighted strategies. Built-in cooldown on rate-limit errors.
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
+  <Card title="Full streaming support" icon="bolt">
+    Native SSE streaming for both OpenAI and Anthropic formats with no buffering overhead.
   </Card>
-</Columns>
+  <Card title="Admin dashboard" icon="gauge">
+    Vue 3 SPA with request stats, provider health, live logs, user management, and config editor.
+  </Card>
+  <Card title="Request logging" icon="database">
+    SQLite-backed logging of every request and response with full content viewing and error details.
+  </Card>
+</CardGroup>
 
-## Make your content agent ready
+## Get started
 
-Make your docs work for humans and AI agents alike.
+<Steps>
+  <Step title="Install MonoRelay">
+    Choose your deployment method — Docker is the fastest path to production, or run directly from source for development.
 
-<Columns cols={2}>
-  <Card
-    title="Prompt component"
-    icon="robot"
-    href="/agent-ready/prompt"
-  >
-    Embed shareable AI prompts readers can copy or open in Cursor.
-  </Card>
-  <Card
-    title="Visibility"
-    icon="eye"
-    href="/agent-ready/visibility"
-  >
-    Show different content to humans and agents reading your docs.
-  </Card>
-  <Card
-    title="Contextual menu"
-    icon="bolt"
-    href="/agent-ready/contextual"
-  >
-    Give readers one-click access to Claude, ChatGPT, Cursor, and more.
-  </Card>
-  <Card
-    title="AI coding tools"
-    icon="wand-magic-sparkles"
-    href="/ai-tools/claude-code"
-  >
-    Set up Claude Code, Cursor, or Windsurf with Mintlify's skill.
-  </Card>
-</Columns>
+    ```bash
+    cp config.yml.example config.yml
+    docker compose up -d
+    ```
+  </Step>
+  <Step title="Configure your providers">
+    Edit `config.yml` to add your API keys and enable the providers you want to use.
 
-## Need inspiration?
+    ```yaml config.yml
+    providers:
+      openrouter:
+        enabled: true
+        base_url: "https://openrouter.ai/api/v1"
+        keys:
+          - key: "sk-or-v1-your-key-here"
+            label: "main"
+    ```
+  </Step>
+  <Step title="Point your client at MonoRelay">
+    Update your existing OpenAI client to use MonoRelay's base URL and your access key.
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+    ```python
+    from openai import OpenAI
+
+    client = OpenAI(
+        base_url="http://localhost:8787/v1",
+        api_key="your-access-key",
+    )
+    ```
+  </Step>
+  <Step title="Open the admin dashboard">
+    Navigate to `http://localhost:8787` in your browser to view request stats, manage providers, and inspect logs.
+  </Step>
+</Steps>
+
+<Note>
+  MonoRelay requires **Python 3.11 or later**. Python 3.12 is recommended.
+</Note>
